@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1e1e2f" />
+    <title>Notionistic · AI Note Studio</title>
+    <link
+      rel="manifest"
+      href="data:application/manifest+json,{%22name%22:%22Notionistic%22,%22short_name%22:%22NotesAI%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22%231e1e2f%22,%22theme_color%22:%22%233b82f6%22}"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        transition:
+          background 0.2s ease,
+          color 0.2s,
+          border-color 0.2s;
+      }
+
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --sidebar: #f1f5f9;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --text-muted: #475569;
+        --accent: #3b82f6;
+        --accent-hover: #2563eb;
+        --toolbar: #ffffffdd;
+        --shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+      }
+
+      body.dark {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --sidebar: #111827;
+        --border: #334155;
+        --text: #e2e8f0;
+        --text-muted: #94a3b8;
+        --accent: #60a5fa;
+        --toolbar: #1e293bdd;
+        --shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          "Inter",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      .app {
+        display: flex;
+        height: 100vh;
+        width: 100%;
+      }
+
+      /* SIDEBAR */
+      .sidebar {
+        width: 300px;
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        padding: 1.25rem;
+        gap: 1rem;
+        overflow-y: auto;
+        backdrop-filter: blur(2px);
+      }
+
+      .sidebar-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .sidebar-header h2 {
+        font-size: 1.4rem;
+        font-weight: 600;
+        background: linear-gradient(135deg, var(--accent), #a855f7);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .new-note-btn {
+        background: var(--accent);
+        border: none;
+        color: white;
+        border-radius: 40px;
+        padding: 0.4rem 0.9rem;
+        font-weight: bold;
+        cursor: pointer;
+        font-size: 1.2rem;
+        transition: 0.2s;
+      }
+
+      .search-box {
+        width: 100%;
+        padding: 0.6rem;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 0.9rem;
+      }
+
+      .notes-list {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .note-item {
+        background: var(--surface);
+        border-radius: 14px;
+        padding: 12px;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: 0.1s;
+      }
+      .note-item.active {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: white;
+      }
+      .note-title {
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .note-preview {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        margin-top: 4px;
+      }
+      .note-meta {
+        font-size: 0.7rem;
+        display: flex;
+        justify-content: space-between;
+        margin-top: 6px;
+      }
+      .delete-note {
+        background: none;
+        border: none;
+        color: #ef4444;
+        cursor: pointer;
+        font-size: 0.8rem;
+        opacity: 0.7;
+      }
+
+      /* MAIN EDITOR */
+      .main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .toolbar {
+        background: var(--toolbar);
+        backdrop-filter: blur(12px);
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .tool-btn {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 12px;
+        cursor: pointer;
+        font-weight: 500;
+        color: var(--text);
+      }
+      .tool-btn.ai {
+        background: linear-gradient(135deg, #8b5cf6, #3b82f6);
+        color: white;
+        border: none;
+      }
+
+      .editor-container {
+        flex: 1;
+        padding: 24px 32px;
+        overflow-y: auto;
+      }
+
+      [contenteditable="true"] {
+        outline: none;
+        min-height: 70vh;
+        background: var(--surface);
+        padding: 24px;
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+        font-size: 1rem;
+        line-height: 1.5;
+      }
+
+      .title-input {
+        font-size: 2rem;
+        font-weight: 700;
+        background: transparent;
+        border: none;
+        width: 100%;
+        margin-bottom: 20px;
+        padding: 8px 0;
+        color: var(--text);
+        border-bottom: 2px solid transparent;
+      }
+      .title-input:focus {
+        border-bottom-color: var(--accent);
+      }
+
+      .status-bar {
+        padding: 6px 20px;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .summary-panel {
+        background: var(--surface);
+        border-radius: 20px;
+        margin-top: 16px;
+        padding: 16px;
+        border-left: 4px solid var(--accent);
+      }
+
+      @media (max-width: 700px) {
+        .sidebar {
+          width: 240px;
+        }
+        .tool-btn span {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="sidebar">
+        <div class="sidebar-header">
+          <h2>📓 Notionistic</h2>
+          <button class="new-note-btn" id="newNoteBtn" aria-label="New note">
+            +
+          </button>
+        </div>
+        <input
+          type="text"
+          id="searchInput"
+          class="search-box"
+          placeholder="🔍 Search notes..."
+        />
+        <div class="notes-list" id="notesList"></div>
+        <div style="display: flex; gap: 8px; margin-top: 12px">
+          <button id="exportBtn" class="tool-btn" style="flex: 1">
+            📎 Export JSON
+          </button>
+          <button id="importBtn" class="tool-btn" style="flex: 1">
+            📂 Import
+          </button>
+          <input
+            type="file"
+            id="importFile"
+            style="display: none"
+            accept=".json"
+          />
+          <button id="darkModeToggle" class="tool-btn">🌓 Dark</button>
+        </div>
+      </div>
+
+      <div class="main">
+        <div class="toolbar">
+          <button class="tool-btn" data-command="bold"><b>B</b></button>
+          <button class="tool-btn" data-command="italic"><i>I</i></button>
+          <button class="tool-btn" data-command="underline"><u>U</u></button>
+          <select
+            class="tool-btn"
+            data-command="formatBlock"
+            id="headingSelect"
+          >
+            <option value="p">Normal</option>
+            <option value="H1">H1</option>
+            <option value="H2">H2</option>
+            <option value="H3">H3</option>
+          </select>
+          <button class="tool-btn" data-command="insertUnorderedList">
+            • List
+          </button>
+          <button class="tool-btn" data-command="insertOrderedList">
+            1. List
+          </button>
+          <button
+            class="tool-btn"
+            data-command="formatBlock"
+            data-value="blockquote"
+          >
+            “ Quote
+          </button>
+          <button class="tool-btn" data-command="insertCode">💻 Code</button>
+          <button class="tool-btn ai" id="summarizeBtn">✨ AI Summarize</button>
+          <button class="tool-btn" id="undoBtn">↩️ Undo</button>
+          <button class="tool-btn" id="redoBtn">↪️ Redo</button>
+        </div>
+        <div class="editor-container">
+          <input
+            type="text"
+            id="noteTitle"
+            class="title-input"
+            placeholder="Untitled Note"
+          />
+          <div id="richEditor" contenteditable="true" class="rich-editor"></div>
+          <div
+            id="summaryArea"
+            class="summary-panel"
+            style="display: none"
+          ></div>
+        </div>
+        <div class="status-bar">
+          <span id="wordCount">0 words</span>
+          <span id="readingTime">0 min read</span>
+          <span id="saveStatus">✅ Saved</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        // ---------- INDEXED DB ----------
+        const DB_NAME = "NotionisticDB";
+        const STORE_NAME = "notes";
+        let db = null;
+        let currentNoteId = null;
+        let activeNote = null;
+        let autoSaveTimer = null;
+        let searchQuery = "";
+        let undoStack = [],
+          redoStack = [];
+        let editorSnapshot = "";
+
+        // open DB
+        function openDB() {
+          return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, 1);
+            request.onupgradeneeded = (e) => {
+              const dbInst = e.target.result;
+              if (!dbInst.objectStoreNames.contains(STORE_NAME)) {
+                const store = dbInst.createObjectStore(STORE_NAME, {
+                  keyPath: "id",
+                  autoIncrement: true,
+                });
+                store.createIndex("updatedAt", "updatedAt");
+                store.createIndex("title", "title");
+              }
+            };
+            request.onsuccess = () => {
+              db = request.result;
+              resolve(db);
+            };
+            request.onerror = () => reject(request.error);
+          });
+        }
+
+        async function getAllNotes() {
+          return new Promise((resolve) => {
+            const tx = db.transaction(STORE_NAME, "readonly");
+            const store = tx.objectStore(STORE_NAME);
+            const all = store.getAll();
+            all.onsuccess = () =>
+              resolve(all.result.sort((a, b) => b.updatedAt - a.updatedAt));
+            all.onerror = () => resolve([]);
+          });
+        }
+
+        async function saveNote(note) {
+          return new Promise((resolve) => {
+            const tx = db.transaction(STORE_NAME, "readwrite");
+            const store = tx.objectStore(STORE_NAME);
+            const req = store.put(note);
+            req.onsuccess = () => resolve(note);
+          });
+        }
+
+        async function deleteNoteFromDB(id) {
+          return new Promise((resolve) => {
+            const tx = db.transaction(STORE_NAME, "readwrite");
+            tx.objectStore(STORE_NAME).delete(id);
+            tx.oncomplete = () => resolve();
+          });
+        }
+
+        // ---------- HELPER : RICH TEXT COMMANDS ----------
+        function execCmd(command, value = null) {
+          document.execCommand(command, false, value);
+          captureUndoState();
+          updateStatsAndSave();
+        }
+
+        function captureUndoState() {
+          const editor = document.getElementById("richEditor");
+          if (editor) {
+            const html = editor.innerHTML;
+            if (undoStack.length > 30) undoStack.shift();
+            undoStack.push(html);
+            redoStack = [];
+          }
+        }
+        function undo() {
+          if (undoStack.length > 1) {
+            redoStack.push(undoStack.pop());
+            const prev = undoStack[undoStack.length - 1];
+            document.getElementById("richEditor").innerHTML = prev;
+            updateStatsAndSave();
+          }
+        }
+        function redo() {
+          if (redoStack.length) {
+            const next = redoStack.pop();
+            undoStack.push(next);
+            document.getElementById("richEditor").innerHTML = next;
+            updateStatsAndSave();
+          }
+        }
+
+        // update word count + reading time
+        function updateStats() {
+          const editor = document.getElementById("richEditor");
+          let text = editor.innerText || "";
+          let words = text
+            .trim()
+            .split(/\s+/)
+            .filter((w) => w.length).length;
+          let reading = Math.max(1, Math.ceil(words / 200));
+          document.getElementById("wordCount").innerText = `${words} words`;
+          document.getElementById("readingTime").innerHTML =
+            `⏱️ ${reading} min read`;
+        }
+        function autoSave() {
+          if (!currentNoteId) return;
+          const title =
+            document.getElementById("noteTitle").value.trim() || "Untitled";
+          const content = document.getElementById("richEditor").innerHTML;
+          if (activeNote) {
+            activeNote.title = title;
+            activeNote.content = content;
+            activeNote.updatedAt = Date.now();
+            saveNote(activeNote).then(() => {
+              document.getElementById("saveStatus").innerHTML = "💾 Saved";
+              setTimeout(() => {
+                if (document.getElementById("saveStatus"))
+                  document.getElementById("saveStatus").innerHTML = "✅ Saved";
+              }, 1500);
+              renderNotesList();
+            });
+          }
+        }
+        function updateStatsAndSave() {
+          updateStats();
+          if (autoSaveTimer) clearTimeout(autoSaveTimer);
+          autoSaveTimer = setTimeout(() => autoSave(), 500);
+        }
+
+        // Summarization (rule-based AI - key phrase extraction + sentence scoring)
+        function generateSummary(text) {
+          if (!text || text.length < 20)
+            return "Not enough content to summarize. Write a bit more ✍️";
+          const sentences = text
+            .split(/[.!?]+/)
+            .filter((s) => s.trim().length > 15);
+          if (sentences.length === 0)
+            return "Add meaningful paragraphs to see AI summary.";
+          const words = text.toLowerCase().split(/\W+/);
+          const freq = {};
+          const stopwords = new Set([
+            "the",
+            "a",
+            "an",
+            "and",
+            "of",
+            "to",
+            "in",
+            "for",
+            "on",
+            "with",
+            "is",
+            "are",
+            "was",
+            "were",
+            "this",
+            "that",
+            "it",
+            "he",
+            "she",
+            "they",
+            "we",
+            "you",
+            "i",
+            "be",
+            "by",
+          ]);
+          for (let w of words)
+            if (w.length > 2 && !stopwords.has(w)) freq[w] = (freq[w] || 0) + 1;
+          let sortedKeywords = Object.entries(freq)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6)
+            .map((k) => k[0]);
+          let scoredSentences = sentences.map((s) => {
+            let score = 0;
+            sortedKeywords.forEach((kw) => {
+              if (s.toLowerCase().includes(kw)) score += freq[kw];
+            });
+            return { text: s.trim(), score };
+          });
+          let topSentences = scoredSentences
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 3)
+            .map((s) => s.text);
+          let summary = topSentences.join(". ") + ".";
+          let bulletPoints = sortedKeywords
+            .slice(0, 5)
+            .map((kw) => `• ${kw}`)
+            .join("\n");
+          return `<strong>✨ AI insight:</strong> ${summary}<br><br><strong>🔑 Key topics:</strong><br>${bulletPoints}`;
+        }
+
+        async function showSummary() {
+          const editorDiv = document.getElementById("richEditor");
+          const rawText = editorDiv.innerText;
+          const summaryDiv = document.getElementById("summaryArea");
+          if (!rawText.trim()) {
+            summaryDiv.innerHTML = `<span>⚠️ Write something to summarize.</span>`;
+            summaryDiv.style.display = "block";
+            setTimeout(() => {
+              if (summaryDiv) summaryDiv.style.display = "none";
+            }, 2500);
+            return;
+          }
+          const summaryHtml = generateSummary(rawText);
+          summaryDiv.innerHTML = summaryHtml;
+          summaryDiv.style.display = "block";
+        }
+
+        // rendering notes list with search highlight
+        async function renderNotesList() {
+          let notes = await getAllNotes();
+          if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            notes = notes.filter(
+              (n) =>
+                n.title.toLowerCase().includes(q) ||
+                (n.content && n.content.toLowerCase().includes(q)),
+            );
+          }
+          const container = document.getElementById("notesList");
+          if (!container) return;
+          container.innerHTML = "";
+          if (notes.length === 0) {
+            container.innerHTML =
+              "<div style='text-align:center; padding:1rem;'>✨ No notes</div>";
+            return;
+          }
+          notes.forEach((note) => {
+            const div = document.createElement("div");
+            div.className = `note-item ${currentNoteId === note.id ? "active" : ""}`;
+            const preview = (note.content?.replace(/<[^>]*>/g, "") || "").slice(
+              0,
+              60,
+            );
+            div.innerHTML = `
+          <div class="note-title">${escapeHtml(note.title || "Untitled")}</div>
+          <div class="note-preview">${escapeHtml(preview)}</div>
+          <div class="note-meta"><span>📅 ${new Date(note.updatedAt).toLocaleDateString()}</span><button class="delete-note" data-id="${note.id}">🗑️</button></div>
+        `;
+            div.addEventListener("click", (e) => {
+              if (e.target.classList.contains("delete-note")) return;
+              loadNoteById(note.id);
+            });
+            const delBtn = div.querySelector(".delete-note");
+            delBtn.addEventListener("click", async (e) => {
+              e.stopPropagation();
+              if (confirm("Delete this note?")) {
+                await deleteNoteFromDB(note.id);
+                if (currentNoteId === note.id) {
+                  const notesAfter = await getAllNotes();
+                  if (notesAfter.length) loadNoteById(notesAfter[0].id);
+                  else newNote();
+                }
+                renderNotesList();
+              }
+            });
+            container.appendChild(div);
+          });
+        }
+
+        function escapeHtml(str) {
+          if (!str) return "";
+          return str.replace(/[&<>]/g, function (m) {
+            if (m === "&") return "&amp;";
+            if (m === "<") return "&lt;";
+            if (m === ">") return "&gt;";
+            return m;
+          });
+        }
+
+        async function loadNoteById(id) {
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const note = await new Promise((resolve) => {
+            const req = tx.objectStore(STORE_NAME).get(id);
+            req.onsuccess = () => resolve(req.result);
+          });
+          if (note) {
+            currentNoteId = note.id;
+            activeNote = note;
+            document.getElementById("noteTitle").value = note.title || "";
+            document.getElementById("richEditor").innerHTML =
+              note.content || "";
+            // capture initial undo state
+            undoStack = [document.getElementById("richEditor").innerHTML];
+            redoStack = [];
+            updateStats();
+            document.getElementById("summaryArea").style.display = "none";
+            renderNotesList();
+          }
+        }
+
+        async function newNote() {
+          const newNoteObj = {
+            title: "New idea",
+            content: "<p>Start writing ✨</p>",
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            tags: [],
+          };
+          const saved = await saveNote(newNoteObj);
+          currentNoteId = saved.id;
+          activeNote = saved;
+          document.getElementById("noteTitle").value = saved.title;
+          document.getElementById("richEditor").innerHTML = saved.content;
+          undoStack = [saved.content];
+          redoStack = [];
+          updateStats();
+          document.getElementById("summaryArea").style.display = "none";
+          renderNotesList();
+        }
+
+        // import/export
+        async function exportAll() {
+          const notes = await getAllNotes();
+          const dataStr = JSON.stringify(notes, null, 2);
+          const blob = new Blob([dataStr], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `notionistic_backup_${Date.now()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+
+        function importNotes(file) {
+          const reader = new FileReader();
+          reader.onload = async (e) => {
+            try {
+              const imported = JSON.parse(e.target.result);
+              if (Array.isArray(imported)) {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                const store = tx.objectStore(STORE_NAME);
+                for (let note of imported) {
+                  if (note.title && note.content) {
+                    delete note.id;
+                    note.updatedAt = Date.now();
+                    store.add(note);
+                  }
+                }
+                tx.oncomplete = () => {
+                  renderNotesList();
+                  if (currentNoteId) loadNoteById(currentNoteId);
+                  else newNote();
+                };
+              }
+            } catch (err) {
+              alert("Invalid JSON");
+            }
+          };
+          reader.readAsText(file);
+        }
+
+        // dark mode
+        function initDarkMode() {
+          const isDark = localStorage.getItem("darkMode") === "true";
+          if (isDark) document.body.classList.add("dark");
+          document
+            .getElementById("darkModeToggle")
+            .addEventListener("click", () => {
+              document.body.classList.toggle("dark");
+              localStorage.setItem(
+                "darkMode",
+                document.body.classList.contains("dark"),
+              );
+            });
+        }
+
+        // attach toolbar events
+        function attachEditorEvents() {
+          const editor = document.getElementById("richEditor");
+          editor.addEventListener("input", () => {
+            captureUndoState();
+            updateStatsAndSave();
+          });
+          document.querySelectorAll("[data-command]").forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+              let cmd = btn.getAttribute("data-command");
+              if (cmd === "formatBlock") {
+                let val = btn.value || btn.getAttribute("data-value") || "p";
+                execCmd("formatBlock", val);
+              } else if (cmd === "insertCode") {
+                execCmd("insertHTML", `<pre><code>Code here</code></pre>`);
+              } else {
+                execCmd(cmd);
+              }
+            });
+          });
+          document
+            .getElementById("headingSelect")
+            .addEventListener("change", (e) => {
+              execCmd("formatBlock", e.target.value);
+            });
+          document.getElementById("undoBtn").addEventListener("click", undo);
+          document.getElementById("redoBtn").addEventListener("click", redo);
+          document
+            .getElementById("summarizeBtn")
+            .addEventListener("click", showSummary);
+          document
+            .getElementById("newNoteBtn")
+            .addEventListener("click", newNote);
+          document
+            .getElementById("exportBtn")
+            .addEventListener("click", exportAll);
+          const importTrigger = document.getElementById("importBtn");
+          const fileInput = document.getElementById("importFile");
+          importTrigger.addEventListener("click", () => fileInput.click());
+          fileInput.addEventListener("change", (e) => {
+            if (e.target.files[0]) importNotes(e.target.files[0]);
+            fileInput.value = "";
+          });
+          document
+            .getElementById("searchInput")
+            .addEventListener("input", (e) => {
+              searchQuery = e.target.value;
+              renderNotesList();
+            });
+          document
+            .getElementById("noteTitle")
+            .addEventListener("input", () => updateStatsAndSave());
+        }
+
+        // service worker offline capability (basic)
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("/sw.js").catch(() => {});
+          // fallback: generate inline sw for gh-pages?
+          // but to be safe we generate a dynamic service worker if not exists
+          if (!window.navigator.serviceWorker.controller) {
+            const swCode = `self.addEventListener('fetch', event => { event.respondWith(fetch(event.request).catch(() => caches.match(event.request))); });`;
+            const blob = new Blob([swCode], { type: "application/javascript" });
+            const url = URL.createObjectURL(blob);
+            navigator.serviceWorker.register(url).catch(() => {});
+          }
+        }
+
+        async function bootstrap() {
+          await openDB();
+          const notes = await getAllNotes();
+          if (notes.length === 0) {
+            const sample = {
+              title: "Welcome ✨",
+              content:
+                "<p>AI-powered notes. Click <b>Summarize</b> for magic! Supports <i>rich text</i> and offline.</p><ul><li>Create tasks</li><li>Auto-save</li></ul>",
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+            };
+            await saveNote(sample);
+          }
+          const all = await getAllNotes();
+          if (all.length) await loadNoteById(all[0].id);
+          else await newNote();
+          renderNotesList();
+          attachEditorEvents();
+          initDarkMode();
+          setInterval(() => {
+            if (activeNote) autoSave();
+          }, 5000);
+        }
+        bootstrap();
+      })();
+    </script>
+  </body>
+</html>
